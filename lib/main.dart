@@ -9,25 +9,82 @@ import 'package:ai_powered_tourists_app/features/profile/controller/profile_cont
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
-import 'package:get_storage/get_storage.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(const AppBootstrap());
+}
 
-  // Environment configuration is optional; the app must still start without it.
-  try {
-    await dotenv.load(fileName: ".env", isOptional: true);
-  } catch (error) {
-    debugPrint('Environment file could not be loaded: $error');
+class AppBootstrap extends StatefulWidget {
+  const AppBootstrap({super.key});
+
+  @override
+  State<AppBootstrap> createState() => _AppBootstrapState();
+}
+
+class _AppBootstrapState extends State<AppBootstrap> {
+  bool _isReady = false;
+  Object? _startupError;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
   }
 
-  await GetStorage.init();
-  await Get.putAsync(() => StorageService().init());
-  Get.lazyPut(() => BottomNavcontroller(), fenix: true);
-  Get.lazyPut(() => HomeController(), fenix: true);
-  Get.lazyPut(() => MapController(), fenix: true);
-  Get.lazyPut(() => AiController(), fenix: true);
-  Get.lazyPut(() => BookingController(), fenix: true);
-  Get.lazyPut(() => ProfileController(), fenix: true);
-  runApp(const AITourists());
+  Future<void> _initialize() async {
+    try {
+      try {
+        await dotenv
+            .load(fileName: '.env', isOptional: true)
+            .timeout(const Duration(seconds: 15));
+      } catch (error) {
+        debugPrint('Environment file could not be loaded: $error');
+      }
+
+      await Get.putAsync(
+        () => StorageService().init(),
+      ).timeout(const Duration(seconds: 15));
+      Get.lazyPut(() => BottomNavcontroller(), fenix: true);
+      Get.lazyPut(() => HomeController(), fenix: true);
+      Get.lazyPut(() => MapController(), fenix: true);
+      Get.lazyPut(() => AiController(), fenix: true);
+      Get.lazyPut(() => BookingController(), fenix: true);
+      Get.lazyPut(() => ProfileController(), fenix: true);
+
+      if (mounted) {
+        setState(() => _isReady = true);
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Application startup failed: $error\n$stackTrace');
+      if (mounted) {
+        setState(() => _startupError = error);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isReady) {
+      return const AITourists();
+    }
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(
+          child: _startupError == null
+              ? const CircularProgressIndicator()
+              : const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Unable to start the app. Please close and reopen it.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
 }
